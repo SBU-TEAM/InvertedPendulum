@@ -15,8 +15,6 @@ float PendulumPIDController::compute(float wagonPositionM,
     // Angle PID generates desired cart velocity. Verify sign on the real rig:
     // a small positive angle must command motion that moves the pivot under the COM.
     _integral = constrain(_integral + angleDeg * dt, -20.0f, 20.0f);
-    float derivative = _first ? angularVelocityDps
-                              : (angleDeg - _previousAngle) / dt;
     _first = false;
     _previousAngle = angleDeg;
     

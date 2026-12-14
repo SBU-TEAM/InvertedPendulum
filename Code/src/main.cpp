@@ -10,6 +10,7 @@
 #include "Calibration.h"
 #include "Telemetry.h"
 #include "SpeedFilter.h"
+#include "PendulumVelocityFilter.h"
 
 QuadratureEncoder wagonEncoder(Pins::WAGON_ENC_A, Pins::WAGON_ENC_B);
 QuadratureEncoder pendulumEncoder(Pins::PENDULUM_ENC_A, Pins::PENDULUM_ENC_B);
@@ -19,6 +20,7 @@ PendulumPIDController pendulumController;
 HomingCalibration homing(motorController, wagonEncoder);
 Telemetry telemetry;
 SpeedFilter wagonSpeedFilter;
+PendulumVelocityFilter pendulumVelocityFilter;
 
 SystemState state;
 SemaphoreHandle_t stateMutex = nullptr;
@@ -97,7 +99,7 @@ static void pollUartCommands() {
     }
 }
 
-static void updateMeasurements(float dt) {
+static void updateMeasurements(float dt, uint32_t nowUs) {
     const int32_t wc = wagonEncoder.read();
     const int32_t pc = pendulumEncoder.read();
     
@@ -112,18 +114,17 @@ static void updateMeasurements(float dt) {
     state.wagonPositionM = x;
     state.wagonVelocityMps = wagonSpeedFilter.update(x, dt);
     state.pendulumAngleDeg = angle;
-    state.pendulumAngularVelocityDps = (angle - previousPendulumAngle) / dt;
-
-    previousWagonCount = wc;
-    previousPendulumCount = pc;
-    previousWagonPosition = x;
-    previousPendulumAngle = angle;
+    state.pendulumAngularVelocityDps =
+        pendulumVelocityFilter.update(pc, nowUs, dt);
+    
+    Serial.printf("ang Velocity: %0.5f \n", state.pendulumAngularVelocityDps);
 }
 
 static void controlTask(void* parameter) {
     (void)parameter;
     TickType_t lastWake = xTaskGetTickCount();
-    const TickType_t periodTicks = pdMS_TO_TICKS(5);
+    const TickType_t periodTicks = pdMS_TO_TICKS(
+        (ControlConfig::CONTROL_PERIOD_US + 999U) / 1000U);
     uint32_t lastUs = micros();
 
     for (;;) {
@@ -136,7 +137,7 @@ static void controlTask(void* parameter) {
         pollUartCommands();
 
         xSemaphoreTake(stateMutex, portMAX_DELAY);
-        updateMeasurements(dt);
+        updateMeasurements(dt, nowUs);
 
         if (!state.homed || state.fault) {
             motorController.stop();
@@ -157,7 +158,7 @@ static void controlTask(void* parameter) {
         if (status == 0) {
             if (state.wagonPositionM <
                 ControlConfig::MAX_WAGON_POSITION_M / 2.0f) {
-                state.targetVelocityMps = 0.2f;
+                state.targetVelocityMps = 0.15f;
                 state.motorPwm = motorController.update(
                     state.targetVelocityMps, state.wagonVelocityMps, dt);
             } 
@@ -252,6 +253,10 @@ void setup() {
         Serial.println("Homing complete. Control is armed.");
         delay(5000);
     }
+
+    // Start the estimator clock immediately before the control task so the
+    // initial 25 ms window is not contaminated by the startup delay.
+    pendulumVelocityFilter.reset(pendulumEncoder.read(), micros());
 
     xTaskCreatePinnedToCore(controlTask, "ControlTask", 4096, nullptr, 3, nullptr, 1);
     xTaskCreatePinnedToCore(telemetryTask, "TelemetryTask", 3072, nullptr, 1, nullptr, 0);

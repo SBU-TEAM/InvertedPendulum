@@ -64,7 +64,6 @@ bool HomingCalibration::run() {
              Mechanics::WAGON_DIRECTION_SIGN) / dt;
         // Move toward home at a fixed target velocity using the same
         // closed-loop motor speed controller used during normal operation.
-        Serial.printf("wagon speed: %.5f \n", measuredVelocity);
         _motorController.update(-ControlConfig::HOMING_SPEED_MPS,
                                 measuredVelocity, dt);
 
