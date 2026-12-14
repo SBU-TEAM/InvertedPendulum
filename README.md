@@ -253,9 +253,9 @@ The cart encoder coefficient depends on the encoder resolution, decoding method,
 
 The pendulum count conversion currently assumes a 200 PPR encoder with x4 quadrature decoding:
 
-\[
+$$
 N_{\text{counts/rev}} = 200 \times 4 = 800
-\]
+$$
 
 ### 6.2 Control and runtime parameters
 
@@ -362,11 +362,10 @@ The `HomingCalibration::run()` procedure works as follows:
 
 The measured cart velocity during homing is calculated from encoder-count change:
 
-\[
-v =
+$$v =
 \frac{\Delta count \cdot K_{\text{encoder}} \cdot S}
-{\Delta t}
-\]
+{\Delta t}$$
+
 
 where:
 
@@ -404,9 +403,9 @@ During this stage:
 
 With the current configuration:
 
-\[
+$$
 x_{\text{middle}} = \frac{0.88}{2} = 0.44\text{ m}
-\]
+$$
 
 This stage is a constant-velocity movement with a position threshold. It is not a separate position-control loop.
 
@@ -442,10 +441,10 @@ The `updateMeasurements()` function in `main.cpp` reads the cart and pendulum en
 
 Cart position is calculated from the encoder count:
 
-\[
+$$
 x = count \times WAGON\_ENCODER\_COEFF
 \times WAGON\_DIRECTION\_SIGN
-\]
+$$
 
 The result is stored in `state.wagonPositionM`.
 
@@ -453,29 +452,29 @@ The result is stored in `state.wagonPositionM`.
 
 The `SpeedFilter` class estimates velocity by differentiating consecutive cart-position measurements:
 
-\[
+$$
 v_{\text{raw}}[k] =
 \frac{x[k]-x[k-1]}{\Delta t}
-\]
+$$
 
 A first-order low-pass filter is then applied:
 
-\[
+$$
 v_f[k] = v_f[k-1] +
 \alpha\left(v_{\text{raw}}[k]-v_f[k-1]\right)
-\]
+$$
 
 with:
 
-\[
+$$
 \alpha = \frac{\Delta t}{\tau+\Delta t}
-\]
+$$
 
 The filter time constant in `SpeedFilter.h` is:
 
-\[
+$$
 \tau = 0.02\text{ s}
-\]
+$$
 
 The filtered value is stored in `state.wagonVelocityMps` and is used as the measured velocity input to the motor velocity controller.
 
@@ -485,13 +484,13 @@ Increasing the time constant provides stronger noise attenuation but also increa
 
 The pendulum angle is calculated from the encoder count relative to the zero reference:
 
-\[
+$$
 \theta =
 \frac{count-count_0}{PENDULUM\_COUNTS\_PER\_REV}
 \times 360
 \times PENDULUM\_DIRECTION\_SIGN
 +\theta_0
-\]
+$$
 
 With the current configuration, one revolution corresponds to 800 counts.
 
@@ -499,10 +498,10 @@ With the current configuration, one revolution corresponds to 800 counts.
 
 The current implementation calculates angular velocity using a discrete difference of consecutive angle samples:
 
-\[
+$$
 \omega[k] =
 \frac{\theta[k]-\theta[k-1]}{\Delta t}
-\]
+$$
 
 The result is stored in degrees per second.
 
@@ -551,24 +550,24 @@ The `reset()` method clears the internal controller state. `setTunings()` update
 
 The motor command is the sum of feedforward and PID correction:
 
-\[
+$$
 PWM = FF(v_{\text{target}}) +
 PID(v_{\text{target}},v_{\text{measured}})
-\]
+$$
 
 The feedforward model in the current source uses separate linear fits for positive and negative motion.
 
 For positive velocity:
 
-\[
+$$
 FF(v)=460.07v+541.65
-\]
+$$
 
 For negative velocity:
 
-\[
+$$
 FF(v)=481.81v-540.09
-\]
+$$
 
 If the absolute target velocity is no greater than `0.005 m/s`, the feedforward term is set to zero. The final PWM command is clamped to the configured PWM range before it is sent to the motor driver.
 

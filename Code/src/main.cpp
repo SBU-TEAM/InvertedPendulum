@@ -155,7 +155,6 @@ static void controlTask(void* parameter) {
             continue;
         }
         if (status == 0) {
-            // 
             if (state.wagonPositionM <
                 ControlConfig::MAX_WAGON_POSITION_M / 2.0f) {
                 state.targetVelocityMps = 0.2f;
